@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>百萬小學堂</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: "Comic Sans MS", "PingFang TC", sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex; justify-content: center; align-items: center; padding: 20px;
+        }
+        .game-container {
+            background: white; border-radius: 20px; padding: 30px;
+            max-width: 600px; width: 100%; box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+        }
+        h1 { text-align: center; color: #667eea; margin-bottom: 10px; font-size: 32px; }
+        h2 { text-align: center; color: #666; margin-bottom: 20px; }
+        .score-board {
+            display: flex; justify-content: space-between; background: #f0f0f0;
+            padding: 15px; border-radius: 10px; margin-bottom: 20px; font-size: 18px;
+        }
+        .score { color: #667eea; font-weight: bold; }
+        .question-box {
+            background: #f8f9ff; border: 3px solid #667eea;
+            border-radius: 15px; padding: 25px; text-align: center; margin-bottom: 20px;
+        }
+        .question-type { color: #888; font-size: 14px; margin-bottom: 10px; }
+        .question { font-size: 22px; color: #333; margin-bottom: 15px; }
+        .hint { background: #fff3cd; padding: 10px; border-radius: 8px; font-size: 14px; color: #856404; }
+        .options { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        .option, .level-card, .subject-card, .action-btn {
+            background: white; border: 2px solid #ddd; border-radius: 12px;
+            padding: 20px; text-align: center; font-size: 18px;
+            cursor: pointer; transition: all 0.3s; display: block; width: 100%;
+        }
+        .option:hover, .level-card:hover, .subject-card:hover { background: #667eea; color: white; border-color: #667eea; }
+        .option.correct { background: #28a745; color: white; border-color: #28a745; }
+        .option.wrong { background: #dc3545; color: white; border-color: #dc3545; }
+        .message {
+            text-align: center; padding: 15px; font-size: 20px; font-weight: bold;
+            border-radius: 10px; margin-bottom: 15px; display: none;
+        }
+        .message.correct { background: #d4edda; color: #155724; display: block; }
+        .message.wrong { background: #f8d7da; color: #721c24; display: block; }
+        .emoji { font-size: 50px; display: block; margin-bottom: 10px; }
+        
+        /* 科目選擇 */
+        .subject-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        .subject-card { font-size: 20px; font-weight: bold; }
+        .subject-card .icon { font-size: 40px; display: block; margin-bottom: 10px; }
+        .subject-card:hover .icon { transform: scale(1.2); }
+        
+        /* 年級選擇 */
+        .level-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        .level-card { margin-bottom: 0; }
+        .level-card .grade { font-size: 24px; font-weight: bold; color: #667eea; }
+        .level-card .desc { font-size: 14px; color: #666; margin-top: 10px; }
+        
+        .action-btn {
+            background: #667eea; color: white; border: none;
+            padding: 15px 30px; font-size: 18px; border-radius: 10px;
+            cursor: pointer; margin-top: 20px;
+        }
+        .action-btn:hover { background: #764ba2; }
+    </style>
+</head>
+<body>
+    <div class="game-container" id="gameContainer">
+        <!-- 第一頁：選擇科目 -->
+        <div id="subjectSelect">
+            <h1>🎓 百萬小學堂</h1>
+            <h2>請選擇科目</h2>
+            <div class="subject-grid">
+                <button class="subject-card" onclick="selectSubject('english')">
+                    <span class="icon">📝</span>
+                    英文
+                </button>
+                <button class="subject-card" onclick="selectSubject('chinese')">
+                    <span class="icon">📖</span>
+                    國語
+                </button>
+                <button class="subject-card" onclick="selectSubject('math')">
+                    <span class="icon">🔢</span>
+                    數學
+                </button>
+                <button class="subject-card" onclick="selectSubject('science')">
+                    <span class="icon">🔬</span>
+                    自然
+                </button>
+            </div>
+        </div>
+        
+        <!-- 第二頁：選擇年級 -->
+        <div id="levelSelect" style="display:none;">
+            <h1 id="subjectTitle">請選擇年級</h1>
+            <div class="level-grid" id="levelGrid"></div>
+            <button class="action-btn" onclick="backToSubjects()">← 重新選擇科目</button>
+        </div>
+    </div>
+
+    <script>
+        let currentSubject = '';
+        let currentLevel = 1;
+        let currentQuestion = 0;
+        let score = 0;
+        let usedQuestions = [];
+        
+        const subjectNames = { english: '英文', chinese: '國語', math: '數學', science: '自然' };
+        const subjectColors = { english: '#667eea', chinese: '#e74c3c', math: '#3498db', science: '#27ae60' };
+        
+        // ============ 題目資料 ============
+        
+        // 英文 - 三年級
+        const englishL1 = [
+            { q: "Hello! How are you?", hint: "我很好", a: "I'm fine", o: ["I'm fine", "Thank you", "Goodbye", "See you"] },
+            { q: "One, two, three, four, five = ?", hint: "5", a: "five", o: ["four", "five", "six", "three"] },
+            { q: "The sky is _____.", hint: "藍色", a: "blue", o: ["blue", "red", "green", "yellow"] },
+            { q: "This is my _____.", hint: "媽媽", a: "mother", o: ["mother", "father", "brother", "sister"] },
+            { q: "Good _____.", hint: "早安", a: "morning", o: ["morning", "afternoon", "evening", "night"] },
+            { q: "I have _____ dogs.", hint: "兩隻", a: "two", o: ["one", "two", "three", "four"] },
+            { q: "Apple is _____.", hint: "紅色的", a: "red", o: ["red", "big", "small", "long"] },
+            { q: "Thank you! - _____.", hint: "不客氣", a: "You're welcome", o: ["You're welcome", "Sorry", "Please", "Excuse me"] },
+            { q: "I am _____ student.", hint: "一個", a: "a", o: ["a", "an", "the", "some"] },
+            { q: "Good _____.", hint: "再見", a: "bye", o: ["bye", "hello", "hi", "ok"] },
+            { q: "It is a _____.", hint: "貓", a: "cat", o: ["cat", "dog", "bird", "fish"] },
+            { q: "Red, yellow, blue are _____.", hint: "顏色", a: "colors", o: ["colors", "numbers", "animals", "food"] },
+            { q: "_____ is your name?", hint: "什麼", a: "What", o: ["What", "Where", "Who", "How"] },
+            { q: "My name is _____.", hint: "名字", a: "Tom", o: ["Tom", "Dog", "Cat", "Book"] },
+            { q: "I am _____ years old.", hint: "10", a: "ten", o: ["ten", "five", "seven", "three"] }
+        ];
+        
+        // 英文 - 四年級
+        const englishL2 = [
+            { q: "I like _____ for breakfast.", hint: "早餐", a: "eggs", o: ["eggs", "rice", "soup", "salad"] },
+            { q: "The weather is _____.", hint: "天氣", a: "sunny", o: ["sunny", "rainy", "cloudy", "snowy"] },
+            { q: "I go to school _____.", hint: "走路", a: "on foot", o: ["by bus", "by car", "on foot", "by bike"] },
+            { q: "The book is _____ the table.", hint: "在...下面", a: "under", o: ["under", "on", "in", "at"] },
+            { q: "What _____ you do on Sunday?", hint: "助動詞", a: "do", o: ["do", "does", "did", "doing"] },
+            { q: "She _____ a red dress.", hint: "穿", a: "wears", o: ["wear", "wears", "wearing", "wore"] },
+            { q: "It is _____ today.", hint: "冷的", a: "cold", o: ["cold", "hot", "warm", "cool"] },
+            { q: "I play basketball _____ Monday.", hint: "在", a: "on", o: ["on", "in", "at", "to"] },
+            { q: "The cat is _____ the box.", hint: "在...裡面", a: "in", o: ["in", "on", "at", "under"] },
+            { q: "_____ is your birthday?", hint: "何時", a: "When", o: ["When", "What", "Where", "Why"] },
+            { q: "I eat lunch _____ 12 o'clock.", hint: "在", a: "at", o: ["at", "on", "in", "to"] },
+            { q: "This is my _____, Tom.", hint: "朋友", a: "friend", o: ["friend", "family", "teacher", "student"] },
+            { q: "I have _____ apples.", hint: "三個", a: "three", o: ["three", "tree", "there", "their"] },
+            { q: "The dog is _____.", hint: "可愛的", a: "cute", o: ["cute", "cut", "cat", "cart"] },
+            { q: "I am _____ home.", hint: "在家", a: "at", o: ["at", "in", "on", "to"] }
+        ];
+        
+        // 英文 - 五年級
+        const englishL3 = [
+            { q: "The cat is _____ the table.", hint: "在...上面", a: "on", o: ["under", "on", "in", "at"] },
+            { q: "She _____ to school every day.", hint: "去", a: "goes", o: ["go", "goes", "going", "went"] },
+            { q: "I _____ English and Math.", hint: "喜歡", a: "like", o: ["like", "likes", "liked", "liking"] },
+            { q: "There _____ many books on the shelf.", hint: "有", a: "are", o: ["is", "are", "was", "were"] },
+            { q: "Yesterday, I _____ to the park.", hint: "去(過去式)", a: "went", o: ["go", "went", "going", "goes"] },
+            { q: "Can you _____ English?", hint: "說", a: "speak", o: ["speak", "speaks", "spoke", "speaking"] },
+            { q: "The weather is _____.", hint: "好的", a: "good", o: ["good", "well", "better", "best"] },
+            { q: "I want to _____ a movie.", hint: "看", a: "watch", o: ["watch", "watchs", "watched", "watching"] },
+            { q: "He is _____ than his brother.", hint: "更年輕", a: "younger", o: ["young", "younger", "youngest", "more young"] },
+            { q: "They are _____ basketball.", hint: "打", a: "playing", o: ["play", "playing", "played", "plays"] },
+            { q: "I _____ breakfast at 7am.", hint: "吃", a: "eat", o: ["eat", "eats", "eating", "ate"] },
+            { q: "She is _____ beautiful.", hint: "非常", a: "very", o: ["very", "much", "many", "lot"] },
+            { q: "_____ is in the classroom?", hint: "誰", a: "Who", o: ["Who", "What", "Where", "When"] },
+            { q: "The book is _____.", hint: "有趣的", a: "interesting", o: ["interesting", "interested", "interest", "interests"] },
+            { q: "I usually _____ to school.", hint: "走路", a: "walk", o: ["walk", "walks", "walking", "walked"] }
+        ];
+        
+        // 英文 - 六年級
+        const englishL4 = [
+            { q: "I _____ go to school tomorrow.", hint: "將會", a: "will", o: ["will", "would", "can", "must"] },
+            { q: "If it _____ tomorrow, I will stay home.", hint: "如果下雨", a: "rains", o: ["rain", "rains", "rained", "raining"] },
+            { q: "The cake _____ by my mother.", hint: "被做", a: "is made", o: ["make", "makes", "is made", "made"] },
+            { q: "She is the _____ student in class.", hint: "最聰明", a: "smartest", o: ["smarter", "smartest", "most smart", "more smart"] },
+            { q: "I have _____ finished my homework.", hint: "已經", a: "already", o: ["already", "yet", "just", "still"] },
+            { q: "I think _____ is right.", hint: "他", a: "he", o: ["he", "him", "his", "they"] },
+            { q: "By the time I _____, the movie started.", hint: "到達", a: "arrived", o: ["arrive", "arrived", "arriving", "arrives"] },
+            { q: "This is the _____ movie I have ever seen.", hint: "最精彩", a: "most exciting", o: ["more exciting", "most exciting", "exciting", "excited"] },
+            { q: "If I _____ rich, I will buy a house.", hint: "如果我有錢", a: "were", o: ["am", "was", "were", "are"] },
+            { q: "The teacher made the students _____ quietly.", hint: "坐", a: "sit", o: ["sit", "sits", "sat", "sitting"] },
+            { q: "_____ the window, please.", hint: "打開", a: "Open", o: ["Open", "Close", "Clean", "Fix"] },
+            { q: "I wish I _____ fly.", hint: "能夠", a: "could", o: ["can", "could", "will", "would"] },
+            { q: "He is used to _____ early.", hint: "起床", a: "getting up", o: ["get up", "getting up", "got up", "gets up"] },
+            { q: "Not until I came home _____ the truth.", hint: "才知道", a: "did I know", o: ["I knew", "did I know", "I know", "know I"] },
+            { q: "I would rather _____ than stay.", hint: "離開", a: "leave", o: ["leave", "left", "leaving", "leaves"] }
+        ];
+        
+        // 國語 - 三年級
+        const chineseL1 = [
+            { q: "「ㄅ」這個注音符號要怎麼寫？", hint: "注音符號", a: "ㄅ", o: ["ㄅ", "ㄉ", "ㄙ", "ㄇ"] },
+            { q: "「山」字的部首是什麼？", hint: "部首", a: "山部", o: ["山部", "水部", "火部", "木部"] },
+            { q: "「好」字由哪兩個部分組成？", hint: "認識國字", a: "女 + 子", o: ["女 + 子", "大 + 小", "日 + 月", "木 + 禾"] },
+            { q: "「爸」字的部首是？", hint: "部首", a: "父部", o: ["父部", "女部", "子部", "手部"] },
+            { q: "「水」的筆劃有幾畫？", hint: "筆劃", a: "4畫", o: ["3畫", "4畫", "5畫", "6畫"] },
+            { q: "哪個選項是「花」的同義詞？", hint: "詞語", a: "花朵", o: ["花朵", "樹葉", "草地", "石頭"] },
+            { q: "「大」字的相反詞是？", hint: "相反詞", a: "小", o: ["小", "長", "高", "多"] },
+            { q: "「我愛媽媽」這句話有几個字？", hint: "字數", a: "4個字", o: ["3個字", "4個字", "5個字", "6個字"] },
+            { q: "「日」加「月」等於「_____」。", hint: "組合字", a: "明", o: ["明", "朋", "林", "森"] },
+            { q: "「木」加「木」等於「_____」。", hint: "組合字", a: "林", o: ["林", "森", "杏", "困"] },
+            { q: "「天」字的第1筆是？", hint: "筆順", a: "橫", o: ["橫", "撇", "捺", "點"] },
+            { q: "「口」加「十」等於？", hint: "組合", a: "田", o: ["田", "回", "品", "呂"] },
+            { q: "「上」的相反詞是？", hint: "相反詞", a: "下", o: ["下", "左", "前", "後"] },
+            { q: "「開心」的「開」是什麼意思？", hint: "詞義", a: "打開", o: ["打開", "關閉", "離開", "走開"] },
+            { q: "「看」的同義詞是？", hint: "同義詞", a: "看", o: ["看", "聽", "說", "吃"] }
+        ];
+        
+        // 國語 - 四年級
+        const chineseL2 = [
+            { q: "「快樂」的詞性是？", hint: "詞性", a: "形容詞", o: ["形容詞", "動詞", "名詞", "副詞"] },
+            { q: "「跑」是什麼詞性？", hint: "詞性", a: "動詞", o: ["動詞", "形容詞", "名詞", "副詞"] },
+            { q: "請將「小明 / 在操場 / 跑步」排成正確語序。", hint: "造句", a: "小明在操場跑步", o: ["小明在操場跑步", "在操場小明跑步", "跑步小明在操場", "操場在跑步小明"] },
+            { q: "「美麗」的同義詞是？", hint: "同義詞", a: "漂亮", o: ["漂亮", "醜陋", "高大", "矮小"] },
+            { q: "「高興」的相反詞是？", hint: "相反詞", a: "難過", o: ["難過", "快樂", "開心", "喜歡"] },
+            { q: "「桌子」是什麼詞性？", hint: "詞性", a: "名詞", o: ["名詞", "動詞", "形容詞", "副詞"] },
+            { q: "「很」是什麼詞性？", hint: "詞性", a: "副詞", o: ["副詞", "形容詞", "動詞", "名詞"] },
+            { q: "「藍藍的天空」這句話使用了什麼修辭？", hint: "修辭", a: "疊字", o: ["疊字", "比喻", "擬人", "誇飾"] },
+            { q: "「走」的口語詞是？", hint: "詞語", a: "去", o: ["去", "來", "跑", "跳"] },
+            { q: "「媽媽煮飯給我吃」這句話有几個詞？", hint: "詞性", a: "6個詞", o: ["5個詞", "6個詞", "7個詞", "8個詞"] },
+            { q: "「上學」的「上」是什麼詞？", hint: "詞性", a: "動詞", o: ["動詞", "名詞", "形容詞", "副詞"] },
+            { q: "「開心」的「心」是什麼意思？", hint: "詞義", a: "心情", o: ["心情", "心臟", "中心", "良心"] },
+            { q: "「紅紅的」是什麼修辭？", hint: "修辭", a: "疊字", o: ["疊字", "比喻", "擬人", "對偶"] },
+            { q: "「快」的相反詞是？", hint: "相反詞", a: "慢", o: ["慢", "快", "跑", "走"] },
+            { q: "「飛機」是什麼詞性？", hint: "詞性", a: "名詞", o: ["名詞", "動詞", "形容詞", "副詞"] }
+        ];
+        
+        // 國語 - 五年級
+        const chineseL3 = [
+            { q: "「如虎添翼」是什麼修辭？", hint: "修辭", a: "比喻", o: ["比喻", "誇飾", "擬人", "對偶"] },
+            { q: "「眉飛色舞」是形容什麼？", hint: "成語", a: "很開心", o: ["很開心", "很生氣", "很難過", "很害怕"] },
+            { q: "「十年樹木，百年樹人」是什麼修辭？", hint: "修辭", a: "對偶", o: ["對偶", "比喻", "誇飾", "排比"] },
+            { q: "「光陰似箭」是什麼修辭？", hint: "修辭", a: "比喻", o: ["比喻", "誇飾", "擬人", "轉化"] },
+            { q: "「心事重重」中「重」的意思是？", hint: "詞義", a: "沈重", o: ["沈重", "重複", "重要", "尊重"] },
+            { q: "「萬里無雲」形容的是什麼天氣？", hint: "詞義", a: "晴天", o: ["晴天", "雨天", "陰天", "颱風天"] },
+            { q: "「東張西望」的意思是？", hint: "詞義", a: "到處看", o: ["到處看", "東邊西邊", "看東看西", "張開眼睛"] },
+            { q: "「大同小異」的「異」意思是？", hint: "詞義", a: "不同", o: ["不同", "奇怪", "特別", "異類"] },
+            { q: "下列哪個是「比喻」句？", hint: "修辭", a: "月亮像圓盤", o: ["月亮像圓盤", "我跑步", "媽媽做飯", "爸爸看書"] },
+            { q: "「五顏六色」是形容？", hint: "詞義", a: "很多種顏色", o: ["很多種顏色", "五種顏色", "六種顏色", "三種顏色"] },
+            { q: "「天高雲淡」是形容哪個季節？", hint: "詞義", a: "秋天", o: ["秋天", "春天", "夏天", "冬天"] },
+            { q: "「風平浪靜」形容海面很_____。", hint: "詞義", a: "平靜", o: ["平靜", "熱鬧", "可怕", "美麗"] },
+            { q: "「學而不厭」的下聯是？", hint: "成語", a: "誨人不倦", o: ["誨人不倦", "學無止境", "精益求精", "溫故知新"] },
+            { q: "「畫蛇添足」是什麼修辭？", hint: "修辭", a: "比喻", o: ["比喻", "誇飾", "擬人", "對偶"] },
+            { q: "「一目十行」是形容人閱讀速度？", hint: "成語", a: "很快", o: ["很快", "很慢", "很認真", "很努力"] }
+        ];
+        
+        // 國語 - 六年級
+        const chineseL4 = [
+            { q: "「床前明月光，疑是地上霜」作者是？", hint: "文言文", a: "李白", o: ["李白", "杜甫", "白居易", "王維"] },
+            { q: "「明日復明日，明日何其多」是珍惜時間的？", hint: "文言文", a: "詩句", o: ["詩句", "成語", "諺語", "格言"] },
+            { q: "「欲速則不達」的意思是？", hint: "文言文", a: "太快反而達不到目的", o: ["太快反而達不到目的", "慢慢來就會成功", "速度很快", "不要著急"] },
+            { q: "「前人種樹，後人乘涼」是什麼意思？", hint: "文言文", a: "感謝前人的付出", o: ["感謝前人的付出", "乘涼很舒服", "要種樹", "後代很幸福"] },
+            { q: "「鋤禾日當午，汗滴禾下土」作者是？", hint: "文言文", a: "李紳", o: ["李紳", "杜甫", "李白", "白居易"] },
+            { q: "「失敗為成功之母」是什麼句型？", hint: "寫作技法", a: "諺語", o: ["諺語", "比喻句", "擬人句", "誇飾句"] },
+            { q: "「一舉兩得」的意思是？", hint: "成語", a: "做一件事得到兩個好處", o: ["做一件事得到兩個好處", "一次失敗兩次成功", "兩個都得不到", "一次做兩件事"] },
+            { q: "「畫龍點睛」用來比喻？", hint: "成語", a: "關鍵時刻加強", o: ["關鍵時刻加強", "畫畫技術好", "眼睛很重要", "龍很厲害"] },
+            { q: "「井底之蛙」是用來比喻？", hint: "成語", a: "眼界狹小的人", o: ["眼界狹小的人", "住在井裡", "青蛙很大", "井水很深"] },
+            { q: "「滿招損，_____」是中國古諺。", hint: "文言文", a: "謙受益", o: ["謙受益", "傲吃虧", "虛受益", "實吃虧"] },
+            { q: "「大公無私」的意思是？", hint: "成語", a: "公正不偏袒", o: ["公正不偏袒", "自己很偉大", "沒有私心", "很大方"] },
+            { q: "「不入虎穴，焉得虎子」是什麼意思？", hint: "文言文", a: "不敢冒險就無法成功", o: ["不敢冒險就無法成功", "老虎很可怕", "要去虎穴", "小心老虎"] },
+            { q: "「滴水穿石」比喻只要有恆心，_____。", hint: "文言文", a: "就能成功", o: ["就能成功", "就會失敗", "就能發財", "就會快樂"] },
+            { q: "「光陰似箭」是什麼修辭？", hint: "修辭", a: "比喻", o: ["比喻", "誇飾", "擬人", "對偶"] },
+            { q: "「天下無不散的筵席」的意思是_____。", hint: "文言文", a: "分離是必然的", o: ["分離是必然的", "永遠不分離", "會再見面", "不要結束"] }
+        ];
+        
+        // 數學 - 三年級
+        const mathL1 = [
+            { q: "7 × 8 = ?", hint: "九九乘法", a: "56", o: ["48", "56", "63", "54"] },
+            { q: "45 + 37 = ?", hint: "加法", a: "82", o: ["72", "82", "92", "75"] },
+            { q: "92 - 38 = ?", hint: "減法", a: "54", o: ["54", "44", "64", "56"] },
+            { q: "9 × 6 = ?", hint: "九九乘法", a: "54", o: ["45", "54", "63", "48"] },
+            { q: "下列哪個是偶數？", hint: "奇數偶數", a: "24", o: ["24", "17", "35", "49"] },
+            { q: "3 × 7 = ?", hint: "九九乘法", a: "21", o: ["18", "21", "24", "27"] },
+            { q: "8 × 9 = ?", hint: "九九乘法", a: "72", o: ["63", "72", "81", "54"] },
+            { q: "56 + 28 = ?", hint: "加法", a: "84", o: ["74", "84", "94", "78"] },
+            { q: "哪一個最大？", hint: "比較大小", a: "87", o: ["78", "87", "69", "96"] },
+            { q: "5 × 5 = ?", hint: "九九乘法", a: "25", o: ["20", "25", "30", "35"] },
+            { q: "100 - 37 = ?", hint: "減法", a: "63", o: ["53", "63", "73", "67"] },
+            { q: "6 × 8 = ?", hint: "九九乘法", a: "48", o: ["42", "48", "54", "56"] },
+            { q: "37 + 48 = ?", hint: "加法", a: "85", o: ["75", "85", "95", "80"] },
+            { q: "71 - 29 = ?", hint: "減法", a: "42", o: ["42", "48", "52", "38"] },
+            { q: "4 × 7 = ?", hint: "九九乘法", a: "28", o: ["24", "28", "32", "21"] }
+        ];
+        
+        // 數學 - 四年級
+        const mathL2 = [
+            { q: "123 × 4 = ?", hint: "多位數乘法", a: "492", o: ["482", "492", "502", "472"] },
+            { q: "長方形周長公式是？", hint: "周長", a: "2×(長+寬)", o: ["2×(長+寬)", "長×寬", "長+寬", "4×邊長"] },
+            { q: "96 ÷ 8 = ?", hint: "除法", a: "12", o: ["10", "12", "14", "11"] },
+            { q: "正方形的邊長是5，周長是多少？", hint: "周長", a: "20", o: ["15", "20", "25", "30"] },
+            { q: "234 × 3 = ?", hint: "乘法", a: "702", o: ["682", "702", "722", "692"] },
+            { q: "一個角90度是什麼角？", hint: "角度", a: "直角", o: ["直角", "銳角", "鈍角", "平角"] },
+            { q: "156 ÷ 6 = ?", hint: "除法", a: "26", o: ["24", "26", "28", "25"] },
+            { q: "長方形長8寬5，周長=？", hint: "周長", a: "26", o: ["26", "40", "13", "30"] },
+            { q: "87 × 5 = ?", hint: "乘法", a: "435", o: ["425", "435", "445", "415"] },
+            { q: "192 ÷ 4 = ?", hint: "除法", a: "48", o: ["46", "48", "52", "44"] },
+            { q: "1公尺等於幾公分？", hint: "單位", a: "100", o: ["10", "100", "1000", "10000"] },
+            { q: "78 × 6 = ?", hint: "乘法", a: "468", o: ["458", "468", "478", "448"] },
+            { q: "正方形面積公式是？", hint: "面積", a: "邊長×邊長", o: ["邊長×邊長", "邊長+邊長", "2×邊長", "邊長×4"] },
+            { q: "456 ÷ 8 = ?", hint: "除法", a: "57", o: ["55", "57", "59", "56"] },
+            { q: "1小時=？分鐘", hint: "單位", a: "60", o: ["30", "60", "90", "120"] }
+        ];
+        
+        // 數學 - 五年級
+        const mathL3 = [
+            { q: "2/5 + 1/5 = ?", hint: "分數加法", a: "3/5", o: ["3/5", "2/5", "1/5", "4/5"] },
+            { q: "3/4 - 1/4 = ?", hint: "分數減法", a: "2/4", o: ["2/4", "1/4", "3/4", "4/4"] },
+            { q: "0.75 等於哪個分數？", hint: "小數轉分數", a: "3/4", o: ["3/4", "1/2", "2/3", "4/5"] },
+            { q: "12的倍數有幾個？以下哪個是12的倍數？", hint: "倍數", a: "36", o: ["36", "25", "38", "42"] },
+            { q: "3.25 + 1.75 = ?", hint: "小數加法", a: "5.0", o: ["5.0", "4.9", "5.1", "4.0"] },
+            { q: "0.5 等於多少百分比？", hint: "百分率", a: "50%", o: ["50%", "5%", "0.5%", "500%"] },
+            { q: "6/8 約分後等於？", hint: "約分", a: "3/4", o: ["3/4", "2/3", "1/2", "3/2"] },
+            { q: "0.125 × 8 = ?", hint: "小數乘法", a: "1", o: ["1", "0.1", "10", "100"] },
+            { q: "15是3的_____倍", hint: "倍數", a: "5", o: ["3", "5", "7", "6"] },
+            { q: "3:4化成百分比，答案是？", hint: "比例", a: "75%", o: ["75%", "80%", "60%", "70%"] },
+            { q: "3/5 = ?/25", hint: "分數擴分", a: "15", o: ["15", "12", "18", "20"] },
+            { q: "2.5 公尺等於多少公分？", hint: "單位", a: "250", o: ["25", "250", "2500", "2.5"] },
+            { q: "哪個數字是6的倍數？", hint: "倍數", a: "54", o: ["54", "47", "53", "55"] },
+            { q: "0.8 等於多少分數？", hint: "小數轉分數", a: "4/5", o: ["4/5", "2/5", "3/5", "1/5"] },
+            { q: "25的平方是？", hint: "平方", a: "625", o: ["525", "625", "725", "125"] }
+        ];
+        
+        // 數學 - 六年級
+        const mathL4 = [
+            { q: "求圓面積：半徑3，面積是多少？(π≈3.14)", hint: "圓面積", a: "28.26", o: ["28.26", "18.84", "9.42", "37.68"] },
+            { q: "圓周長公式是？", hint: "圓周長", a: "2πr", o: ["2πr", "πr²", "πd", "r²"] },
+            { q: "半徑4的圓，周長是多少？(π≈3.14)", hint: "圓周長", a: "25.12", o: ["25.12", "12.56", "50.24", "31.4"] },
+            { q: "75%等於分數_____", hint: "百分率", a: "3/4", o: ["3/4", "1/2", "2/3", "4/5"] },
+            { q: "時速60公里，3小時可走多远？", hint: "速率", a: "180公里", o: ["180公里", "120公里", "60公里", "200公里"] },
+            { q: "5:8的比值是多少？", hint: "比例", a: "0.625", o: ["0.625", "0.8", "1.6", "0.4"] },
+            { q: "一件衣服打8折，原價500元，特價_____元", hint: "百分率", a: "400", o: ["400", "450", "350", "500"] },
+            { q: "把3:4化成百分比，答案是？", hint: "比例", a: "75%", o: ["75%", "80%", "60%", "70%"] },
+            { q: "圓半徑是直徑的？", hint: "圓", a: "一半", o: ["一半", "兩倍", "三倍", "四倍"] },
+            { q: "速度=距離÷_____", hint: "速率", a: "時間", o: ["時間", "速度", "距離", "加速度"] },
+            { q: "一個三角形內角和是幾度？", hint: "角度", a: "180度", o: ["180度", "90度", "360度", "270度"] },
+            { q: "如果 a:b = 3:4，且 a=9，b=？", hint: "比例", a: "12", o: ["12", "10", "14", "8"] },
+            { q: "圓周率π約等於_____（取到小數點後2位）", hint: "圓周率", a: "3.14", o: ["3.14", "3.41", "2.14", "4.13"] },
+            { q: "500的25%是多少？", hint: "百分率", a: "125", o: ["100", "125", "150", "75"] },
+            { q: "速度80km/h，走了240km，要幾小時？", hint: "速率", a: "3小時", o: ["3小時", "2小時", "4小時", "5小時"] }
+        ];
+        
+        // 自然 - 三年級
+        const scienceL1 = [
+            { q: "下列哪個是哺乳動物？", hint: "動物分類", a: "狗", o: ["狗", "魚", "烏龜", "蜥蜴"] },
+            { q: "植物的哪個部分會吸收水分？", hint: "植物構造", a: "根", o: ["根", "莖", "葉", "花"] },
+            { q: "太陽會帶來什麼？", hint: "自然現象", a: "光和熱", o: ["光和熱", "雨和雪", "風和霧", "閃電和雷"] },
+            { q: "下列哪個是昆蟲？", hint: "動物分類", a: "蝴蝶", o: ["蝴蝶", "蜘蛛", "蜈蚣", "蝸牛"] },
+            { q: "什麼天氣會看到彩虹？", hint: "天氣", a: "下雨後有太陽", o: ["下雨後有太陽", "下雪時", "颱風天", "陰天"] },
+            { q: "葉子是綠色的，是因為含有？", hint: "植物", a: "葉綠素", o: ["葉綠素", "花青素", "胡蘿蔔素", "水分"] },
+            { q: "動物需要吃東西來獲得_____。", hint: "能量", a: "能量", o: ["能量", "水分", "空氣", "陽光"] },
+            { q: "哪個是草食性動物？", hint: "動物分類", a: "兔子", o: ["兔子", "老虎", "老鷹", "蛇"] },
+            { q: "水有三態：固態、液態和？", hint: "水", a: "氣態", o: ["氣態", "冰態", "蒸氣態", "霧態"] },
+            { q: "下列哪個會飛？", hint: "動物", a: "鳥", o: ["鳥", "狗", "貓", "魚"] },
+            { q: "地球是我們的_____。", hint: "自然", a: "家園", o: ["家園", "學校", "遊戲場", "工廠"] },
+            { q: "種子在什麼環境下會發芽？", hint: "植物", a: "有水和陽光", o: ["有水和陽光", "黑暗中", "冰箱裡", "乾燥處"] },
+            { q: "下列哪個是水果？", hint: "植物", a: "蘋果", o: ["蘋果", "胡蘿蔔", "馬鈴薯", "高麗菜"] },
+            { q: "蝴蝶的幼蟲叫什麼？", hint: "動物", a: "毛毛蟲", o: ["毛毛蟲", "蛹", "幼蟲", "成蟲"] },
+            { q: "魚用_____呼吸。", hint: "器官", a: "鰓", o: ["鰓", "肺", "氣管", "皮膚"] }
+        ];
+        
+        // 自然 - 四年級
+        const scienceL2 = [
+            { q: "磁鐵可以吸引哪種金屬？", hint: "磁力", a: "鐵", o: ["鐵", "鋁", "銅", "銀"] },
+            { q: "聲音是透過什麼傳播的？", hint: "聲音", a: "空氣", o: ["空氣", "水", "真空", "固體"] },
+            { q: "水變成冰是什麼變化？", hint: "物態變化", a: "凝固", o: ["凝固", "蒸發", "融解", "沸騰"] },
+            { q: "摩擦會產生什麼？", hint: "靜電", a: "靜電", o: ["靜電", "磁力", "熱能", "光"] },
+            { q: "光的傳播速度比聲音？", hint: "物理", a: "快很多", o: ["快很多", "慢很多", "一樣快", "無法比較"] },
+            { q: "力可以改變物體的形狀或_____。", hint: "運動", a: "運動", o: ["運動", "溫度", "顏色", "重量"] },
+            { q: "水變成水蒸氣是什麼現象？", hint: "物態", a: "蒸發", o: ["蒸發", "凝固", "凝結", "融解"] },
+            { q: "磁鐵的哪兩端會相吸？", hint: "磁力", a: "N極和S極", o: ["N極和S極", "N極和N極", "S極和S極", "任意兩端"] },
+            { q: "聲音的大小稱為？", hint: "聲音", a: "音量", o: ["音量", "音高", "音色", "頻率"] },
+            { q: "摩擦起電後，兩物體會？", hint: "靜電", a: "相吸或相斥", o: ["相吸或相斥", "融合", "分離", "不變"] },
+            { q: "光線直射時，會形成影子，影子都在物體的_____面。", hint: "方向", a: "背光", o: ["背光", "向光", "左邊", "右邊"] },
+            { q: "下列哪個不是導電材料？", hint: "電學", a: "橡皮", o: ["橡皮", "鐵", "鋁", "銅"] },
+            { q: "物體從高處往下掉是因為？", hint: "重力", a: "地心引力", o: ["地心引力", "磁力", "靜電力", "摩擦力"] },
+            { q: "聲音的高低稱為？", hint: "聲音", a: "音高", o: ["音高", "音量", "音色", "頻率"] },
+            { q: "水在_____度C時會結冰。", hint: "溫度", a: "0", o: ["0", "100", "-10", "50"] }
+        ];
+        
+        // 自然 - 五年級
+        const scienceL3 = [
+            { q: "地球自轉一圈需要多久？", hint: "地球運動", a: "24小時", o: ["24小時", "365天", "1個月", "12小時"] },
+            { q: "地球繞太陽公轉一圈需要多久？", hint: "地球運動", a: "1年", o: ["1年", "1個月", "24小時", "1星期"] },
+            { q: "光年是什麼的單位？", hint: "天文", a: "距離", o: ["距離", "時間", "溫度", "重量"] },
+            { q: "月球本身會發光嗎？", hint: "天體", a: "不會，反射太陽光", o: ["不會，反射太陽光", "會自己發光", "有時有有時沒有", "不清楚"] },
+            { q: "地球的自轉造成_____的變化。", hint: "現象", a: "晝夜", o: ["晝夜", "四季", "潮汐", "天氣"] },
+            { q: "影子中午最短是因為？", hint: "光", a: "太陽在正上方", o: ["太陽在正上方", "太陽在東邊", "太陽在西邊", "沒有原因"] },
+            { q: "下列哪個是發電方式？", hint: "電力", a: "火力發電", o: ["火力發電", "人力發電", "動物發電", "種植發電"] },
+            { q: "磁鐵的磁力線從哪極出發？", hint: "磁力", a: "N極", o: ["N極", "S極", "兩極同時", "沒有方向"] },
+            { q: "光的折射最常見在？", hint: "光學", a: "水面/透鏡", o: ["水面/透鏡", "鏡子", "牆壁", "金屬"] },
+            { q: "下列哪個不是再生能源？", hint: "能源", a: "石油", o: ["石油", "太陽能", "風力", "水力"] },
+            { q: "我們看不到月球背面的原因是？", hint: "天體", a: "月球不自轉", o: ["月球不自轉", "被太陽擋住", "離地球太遠", "月球太小"] },
+            { q: "電流通過時會產生什麼？", hint: "電學", a: "磁場", o: ["磁場", "重力", "熱能", "光能"] },
+            { q: "月亮圓缺的變化稱為_____。", hint: "天體", a: "月相", o: ["月相", "月食", "日食", "潮汐"] },
+            { q: "光每秒傳播約多少公里？", hint: "光學", a: "30萬公里", o: ["30萬公里", "3萬公里", "3000公里", "300公里"] },
+            { q: "地球公轉造成_____四季_____變化。", hint: "天文", a: "季節", o: ["季節", "晝夜", "溫度", "天氣"] }
+        ];
+        
+        // 自然 - 六年級
+        const scienceL4 = [
+            { q: "酸加鹼會產生什麼？", hint: "化學", a: "鹽和水", o: ["鹽和水", "氣體", "沉澱", "熱"] },
+            { q: "pH值7表示？", hint: "酸鹼", a: "中性", o: ["中性", "酸性", "鹼性", "無法判斷"] },
+            { q: "下列哪個不是化石？", hint: "地科", a: "塑膠", o: ["塑膠", "恐龍骨頭", "古代植物", "貝殼"] },
+            { q: "燃燒需要氧气，燃燒是_____反應。", hint: "化學", a: "氧化", o: ["氧化", "還原", "分解", "合成"] },
+            { q: "板塊運動會造成？", hint: "地科", a: "地震", o: ["地震", "下雨", "颱風", "閃電"] },
+            { q: "人體血液是什麼顏色？", hint: "生物", a: "紅色", o: ["紅色", "藍色", "綠色", "黃色"] },
+            { q: "月球引力會造成？", hint: "天體", a: "潮汐", o: ["潮汐", "地震", "颱風", "下雨"] },
+            { q: "光的色散形成_____。", hint: "光學", a: "彩虹", o: ["彩虹", "影子", "彩虹", "極光"] },
+            { q: "下列哪個是純物質？", hint: "化學", a: "蒸餾水", o: ["蒸餾水", "海水", "空氣", "合金"] },
+            { q: "地球的核心主要是？", hint: "地科", a: "鐵和鎳", o: ["鐵和鎳", "氧和矽", "碳和氫", "銅和鋅"] },
+            { q: "造成溫室效應的氣體主要是？", hint: "環境", a: "二氧化碳", o: ["二氧化碳", "氧氣", "氮氣", "氫氣"] },
+            { q: "人體的免疫系統可以抵抗_____。", hint: "生物", a: "病原體", o: ["病原體", "營養", "水", "運動"] },
+            { q: "太陽系中最大的行星是？", hint: "天文", a: "木星", o: ["木星", "土星", "地球", "火星"] },
+            { q: "食物腐敗是什麼變化？", hint: "化學", a: "化學變化", o: ["化學變化", "物理變化", "位置變化", "形狀變化"] },
+            { q: "地球的自轉軸傾斜約_____度。", hint: "天文", a: "23.5", o: ["23.5", "30", "15", "45"] }
+        ];
+        
+        // 題目庫映射
+        const questions = {
+            english: { 1: englishL1, 2: englishL2, 3: englishL3, 4: englishL4 },
+            chinese: { 1: chineseL1, 2: chineseL2, 3: chineseL3, 4: chineseL4 },
+            math: { 1: mathL1, 2: mathL2, 3: mathL3, 4: mathL4 },
+            science: { 1: scienceL1, 2: scienceL2, 3: scienceL3, 4: scienceL4 }
+        };
+        
+        // ============ 程式邏輯 ============
+        
+        function selectSubject(subject) {
+            currentSubject = subject;
+            const color = subjectColors[subject];
+            
+            document.getElementById('subjectSelect').style.display = 'none';
+            document.getElementById('subjectTitle').textContent = subjectNames[subject] + ' - 請選擇年級';
+            document.getElementById('subjectTitle').style.color = color;
+            
+            const levels = [
+                { num: 1, name: '三年級', desc: '⭐ 基礎級' },
+                { num: 2, name: '四年級', desc: '⭐⭐ 初級' },
+                { num: 3, name: '五年級', desc: '⭐⭐⭐ 中級' },
+                { num: 4, name: '六年級', desc: '⭐⭐⭐⭐ 進階' }
+            ];
+            
+            let html = '';
+            levels.forEach(l => {
+                html += `<button class="level-card" onclick="startGame(${l.num})" style="border-color:${color}">
+                    <div class="grade" style="color:${color}">${l.name}</div>
+                    <div class="desc">${l.desc}</div>
+                </button>`;
+            });
+            document.getElementById('levelGrid').innerHTML = html;
+            document.getElementById('levelSelect').style.display = 'block';
+        }
+        
+        function backToSubjects() {
+            document.getElementById('levelSelect').style.display = 'none';
+            document.getElementById('subjectSelect').style.display = 'block';
+        }
+        
+        function startGame(level) {
+            currentLevel = level;
+            const qList = questions[currentSubject][level];
+            const levelNames = ["三年級", "四年級", "五年級", "六年級"];
+            const subjectColor = subjectColors[currentSubject];
+            
+            // 隨機抽10題
+            usedQuestions = [...qList].sort(() => Math.random() - 0.5).slice(0, 10);
+            
+            document.getElementById('levelSelect').style.display = 'none';
+            document.getElementById('gameContainer').innerHTML = `
+                <h1 style="color:${subjectColor}">🎮 ${subjectNames[currentSubject]}小高手 - ${levelNames[level-1]}</h1>
+                <div class="score-board">
+                    <span>⭐ 分數: <span class="score" id="score">0</span></span>
+                    <span>📊 題目: <span id="questionNum">1</span>/10</span>
+                </div>
+                <div class="question-box" style="border-color:${subjectColor}">
+                    <div class="question-type">選擇題</div>
+                    <div class="question" id="question">準備好了嗎？</div>
+                    <div class="hint" id="hint">💡 請作答</div>
+                </div>
+                <div class="message" id="message"></div>
+                <div class="options" id="options"></div>
+                <button class="action-btn" onclick="backToMenu()" style="background:${subjectColor}">← 重新選擇</button>
+            `;
+            
+            currentQuestion = 0;
+            score = 0;
+            showQuestion();
+        }
+        
+        function backToMenu() { location.reload(); }
+        
+        function showQuestion() {
+            if (currentQuestion >= usedQuestions.length) { showResult(); return; }
+            
+            const q = usedQuestions[currentQuestion];
+            const color = subjectColors[currentSubject];
+            
+            document.getElementById('questionNum').textContent = currentQuestion + 1;
+            document.getElementById('question').textContent = q.q;
+            document.getElementById('hint').textContent = "💡 " + q.hint;
+            document.getElementById('message').className = "message";
+            document.getElementById('message').textContent = "";
+            
+            // 隨機排列選項
+            const shuffled = [...q.o].sort(() => Math.random() - 0.5);
+            const optionsEl = document.getElementById('options');
+            optionsEl.innerHTML = shuffled.map(opt => 
+                `<button class="option" onclick="checkAnswer('${opt}')" style="border-color:${color}">${opt}</button>`
+            ).join('');
+        }
+        
+        function checkAnswer(answer) {
+            const q = usedQuestions[currentQuestion];
+            const options = document.querySelectorAll('.option');
+            const color = subjectColors[currentSubject];
+            
+            if (answer === q.a) {
+                score += 10;
+                document.getElementById('score').textContent = score;
+                document.getElementById('message').textContent = "🎉 答對了！太棒了！";
+                document.getElementById('message').className = "message correct";
+            } else {
+                document.getElementById('message').textContent = "❌ 再試試看！答案是: " + q.a;
+                document.getElementById('message').className = "message wrong";
+            }
+            
+            options.forEach(opt => {
+                opt.style.pointerEvents = 'none';
+                if (opt.textContent === q.a) opt.style.background = "#28a745";
+            });
+            
+            setTimeout(() => { currentQuestion++; showQuestion(); }, 2000);
+        }
+        
+        function showResult() {
+            const emoji = score >= 70 ? "🏆" : score >= 40 ? "👍" : "💪";
+            const msg = score >= 70 ? "太厲害了！" : score >= 40 ? "很不錯喔！" : "繼續加油！";
+            const levelNames = ["三年級", "四年級", "五年級", "六年級"];
+            const color = subjectColors[currentSubject];
+            
+            document.querySelector('.game-container').innerHTML = `
+                <div style="text-align:center;">
+                    <span class="emoji">${emoji}</span>
+                    <h1 style="color:${color}">遊戲結束！</h1>
+                    <p style="font-size:18px; color:#666;">${levelNames[currentLevel-1]} - ${subjectNames[currentSubject]}練習</p>
+                    <p style="font-size:24px; margin:20px 0;">你的分數: <strong>${score}</strong> 分</p>
+                    <p style="font-size:20px; color:${color};">${msg}</p>
+                    <button class="action-btn" onclick="startGame(${currentLevel})" style="background:${color};margin-top:20px;">再玩一次</button>
+                    <br>
+                    <button class="action-btn" onclick="backToMenu()" style="margin-top:15px;background:#999;">← 重新選擇</button>
+                </div>
+            `;
+        }
+    </script>
+</body>
+</html>
